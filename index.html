@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suivi des heures – Bonduelle</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  :root {
+    --bg: #EEF3EE; --surface: #FFFFFF; --primary: #2D5A3D;
+    --primary-light: #E4EDE6; --primary-dark: #1E3D29; --accent: #4A9B5F;
+    --danger: #C0392B; --text: #1A2D1E; --muted: #6B8A72;
+    --border: #C8DBC9; --shadow: 0 1px 4px rgba(45,90,61,.07),0 4px 16px rgba(45,90,61,.08);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family:"Inter",Arial,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:0 0 48px; }
+  .app { max-width:780px; margin:0 auto; padding:0 16px; }
+
+  /* HEADER */
+  header { background:#fff; border-bottom:4px solid var(--primary); padding:14px 24px; margin-bottom:28px; display:flex; align-items:center; justify-content:space-between; gap:16px; box-shadow:0 2px 10px rgba(45,90,61,.12); }
+  .header-logo img { height:56px; width:auto; display:block; }
+  .header-info { text-align:right; display:flex; align-items:center; gap:12px; }
+  h1 { font-size:1.1rem; font-weight:700; color:var(--primary); letter-spacing:-.2px; }
+  .subtitle { font-size:.78rem; color:var(--muted); margin-top:2px; }
+
+  /* STATS */
+  .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+  .stat-card { background:var(--surface); border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow); }
+  .stat-label { font-size:.72rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  .stat-value { font-size:1.5rem; font-weight:700; line-height:1; color:var(--text); }
+  .stat-value.blue { color:var(--primary); } .stat-value.green { color:var(--accent); }
+  .stat-card.obj { position:relative; overflow:hidden; }
+  .obj-input-wrap { display:flex; align-items:center; gap:6px; margin-top:8px; }
+  .obj-input { width:70px; padding:4px 7px; border:1.5px solid var(--border); border-radius:6px; font-family:inherit; font-size:.85rem; font-weight:700; color:var(--text); background:var(--bg); outline:none; transition:border-color .15s; }
+  .obj-input:focus { border-color:var(--primary); background:#fff; }
+  .obj-unit { font-size:.8rem; color:var(--muted); font-weight:600; }
+  .obj-bar-wrap { height:5px; background:var(--border); border-radius:99px; margin-top:8px; overflow:hidden; }
+  .obj-bar { height:100%; border-radius:99px; transition:width .4s ease,background .3s; width:0%; }
+
+  /* CARD */
+  .card { background:var(--surface); border-radius:var(--radius); box-shadow:var(--shadow); padding:22px; margin-bottom:16px; }
+  .card-title { font-size:1rem; font-weight:600; margin-bottom:16px; }
+
+  /* SHIFT BUTTONS */
+  .shift-label { font-size:.75rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:8px; }
+  .shift-row { display:flex; gap:10px; margin-bottom:18px; }
+  .shift-btn { flex:1; padding:11px 8px; border:2px solid transparent; border-radius:10px; font-family:inherit; font-size:.85rem; font-weight:700; cursor:pointer; transition:all .15s; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .shift-btn .shift-emoji { font-size:1.25rem; line-height:1; }
+  .shift-btn .shift-name  { font-size:.8rem; }
+  .shift-btn .shift-hours { font-size:.7rem; font-weight:500; opacity:.75; }
+  .shift-btn.matin     { background:#FFF9DB; border-color:#FFE066; color:#846700; }
+  .shift-btn.matin:hover,.shift-btn.matin.active     { background:#FFE066; border-color:#FFD43B; }
+  .shift-btn.apm       { background:#E3FAFC; border-color:#66D9E8; color:#0C6674; }
+  .shift-btn.apm:hover,.shift-btn.apm.active         { background:#66D9E8; border-color:#3BC9DB; }
+  .shift-btn.nuit      { background:#EDF2FF; border-color:#748FFC; color:#2F4AC2; }
+  .shift-btn.nuit:hover,.shift-btn.nuit.active       { background:#748FFC; border-color:#4C6EF5; color:#fff; }
+  .shift-btn.journee   { background:#FFF4E6; border-color:#FFA94D; color:#7D3C00; }
+  .shift-btn.journee:hover,.shift-btn.journee.active { background:#FFA94D; border-color:#FF922B; color:#fff; }
+  .shift-btn.astreinte { background:#F3F0FF; border-color:#9775FA; color:#4C2A85; }
+  .shift-btn.astreinte:hover,.shift-btn.astreinte.active { background:#9775FA; border-color:#7950F2; color:#fff; }
+
+  /* FORM */
+  .form-grid { display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:12px; align-items:end; }
+  label { display:block; font-size:.75rem; font-weight:600; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.05em; }
+  input[type="date"],input[type="time"],input[type="number"] { width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:8px; font-family:inherit; font-size:.9rem; color:var(--text); background:var(--bg); transition:border-color .15s; outline:none; }
+  input:focus { border-color:var(--primary); background:#fff; }
+  .today-btn { font-size:.7rem; font-weight:600; color:var(--primary); background:var(--primary-light); border:none; border-radius:5px; padding:2px 8px; cursor:pointer; margin-left:6px; vertical-align:middle; }
+  .add-btn { width:100%; margin-top:14px; padding:12px; background:var(--primary); color:white; border:none; border-radius:8px; font-family:inherit; font-size:.95rem; font-weight:600; cursor:pointer; transition:background .15s,transform .1s; }
+  .add-btn:hover { background:var(--primary-dark); } .add-btn:active { transform:scale(.98); }
+
+  /* TOAST */
+  #toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(80px); background:#1A1D23; color:#fff; padding:10px 22px; border-radius:40px; font-size:.88rem; font-weight:500; transition:transform .3s ease; z-index:999; white-space:nowrap; box-shadow:0 4px 20px rgba(0,0,0,.25); }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* MONTH CHIPS */
+  .month-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .month-chip { padding:6px 14px; border-radius:20px; font-size:.8rem; font-weight:600; cursor:pointer; border:1.5px solid var(--border); background:var(--bg); color:var(--muted); transition:all .15s; white-space:nowrap; font-family:inherit; }
+  .month-chip.active { background:var(--primary); border-color:var(--primary); color:white; }
+  .month-chip:hover:not(.active) { border-color:var(--primary); color:var(--primary); }
+
+  /* TABLE */
+  .table-wrap { overflow-x:auto; margin-top:16px; }
+  table { width:100%; border-collapse:collapse; font-size:.87rem; }
+  th { text-align:left; padding:8px 12px; font-size:.7rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; border-bottom:2px solid var(--border); }
+  td { padding:11px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  tr:last-child td { border-bottom:none; } tr:hover td { background:var(--bg); }
+  .hours-badge { display:inline-block; background:var(--primary-light); color:var(--primary); font-weight:700; padding:3px 10px; border-radius:20px; font-size:.82rem; }
+  .hours-badge.over { background:#FFF0F0; color:var(--danger); }
+  .del-btn { background:none; border:none; cursor:pointer; color:var(--border); font-size:1.1rem; padding:2px 4px; border-radius:4px; transition:color .15s; }
+  .del-btn:hover { color:var(--danger); }
+  .day-name { font-size:.72rem; color:var(--muted); margin-top:1px; }
+
+  /* EMPTY */
+  .empty { text-align:center; padding:40px 20px; color:var(--muted); }
+  .empty-icon { font-size:2.5rem; margin-bottom:10px; }
+  .empty p { font-size:.9rem; }
+
+  /* ACTIONS */
+  .actions { display:flex; gap:10px; margin-top:18px; }
+  .btn-outline { flex:1; padding:10px; border:1.5px solid var(--border); border-radius:8px; background:transparent; font-family:inherit; font-size:.85rem; font-weight:600; color:var(--text); cursor:pointer; transition:all .15s; display:flex; align-items:center; justify-content:center; gap:7px; }
+  .btn-outline:hover { border-color:var(--primary); color:var(--primary); background:var(--primary-light); }
+
+  @media (max-width:650px) { .stats-row { grid-template-columns:1fr 1fr; } .form-grid { grid-template-columns:1fr 1fr; } }
+
+  /* AUTH MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(30,61,41,.55); z-index:2000; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.hidden { display:none; }
+  .modal-box { background:#fff; border-radius:20px; padding:32px 28px; width:100%; max-width:400px; box-shadow:0 8px 40px rgba(0,0,0,.2); }
+  .modal-logo { text-align:center; margin-bottom:18px; }
+  .modal-logo img { height:52px; }
+  .modal-title { font-size:1.1rem; font-weight:700; color:var(--primary); text-align:center; margin-bottom:6px; }
+  .modal-sub { font-size:.82rem; color:var(--muted); text-align:center; margin-bottom:22px; }
+  .auth-input { width:100%; padding:11px 14px; border:1.5px solid var(--border); border-radius:8px; font-family:inherit; font-size:.95rem; outline:none; margin-bottom:10px; transition:border-color .15s; }
+  .auth-input:focus { border-color:var(--primary); }
+  .auth-input.error { border-color:var(--danger); animation:shake .3s; }
+  .auth-btn { width:100%; padding:12px; background:var(--primary); color:#fff; border:none; border-radius:8px; font-family:inherit; font-size:.95rem; font-weight:700; cursor:pointer; margin-bottom:10px; transition:background .15s; }
+  .auth-btn:hover { background:var(--primary-dark); }
+  .auth-btn.secondary { background:transparent; color:var(--primary); border:1.5px solid var(--primary); }
+  .auth-btn.secondary:hover { background:var(--primary-light); }
+  .auth-error { color:var(--danger); font-size:.82rem; min-height:18px; margin-bottom:8px; text-align:center; }
+  .auth-sep { display:flex; align-items:center; gap:10px; margin:14px 0; color:var(--muted); font-size:.75rem; font-weight:600; }
+  .auth-sep::before,.auth-sep::after { content:""; flex:1; height:1px; background:var(--border); }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+  /* LOADING OVERLAY */
+  #loading-overlay { position:fixed; inset:0; background:rgba(238,243,238,.85); z-index:9999; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
+  #loading-overlay.hidden { display:none; }
+  .spinner { width:40px; height:40px; border:4px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* PROFILE BADGE */
+  .profile-badge { display:flex; align-items:center; gap:8px; cursor:pointer; padding:6px 12px; border-radius:99px; border:1.5px solid var(--border); background:var(--bg); transition:all .15s; }
+  .profile-badge:hover { border-color:var(--primary); background:var(--primary-light); }
+  .profile-badge-avatar { width:28px; height:28px; border-radius:50%; background:var(--primary); color:#fff; font-weight:700; font-size:.78rem; display:flex; align-items:center; justify-content:center; }
+  .profile-badge-name { font-size:.82rem; font-weight:600; color:var(--text); max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .profile-badge-chevron { color:var(--muted); font-size:.7rem; }
+
+  /* WELCOME TOAST */
+  #welcome-toast { position:fixed; top:24px; left:50%; transform:translateX(-50%) translateY(-100px); background:var(--primary); color:#fff; padding:14px 28px; border-radius:40px; font-size:1rem; font-weight:600; transition:transform .4s cubic-bezier(.34,1.56,.64,1); z-index:9999; white-space:nowrap; box-shadow:0 6px 24px rgba(45,90,61,.35); display:flex; align-items:center; gap:10px; }
+  #welcome-toast.show { transform:translateX(-50%) translateY(0); }
+  #welcome-toast.error { background:#C0392B; }
+  #welcome-toast .toast-emoji { font-size:1.4rem; }
+</style>
+</head>
+<body>
+
+<!-- ── LOADING ──────────────────────────────────────────────────────────── -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div style="font-size:.9rem;color:var(--muted);font-weight:600;">Chargement…</div>
+</div>
+
+<!-- ── AUTH MODAL (connexion / inscription) ────────────────────────────── -->
+<div class="modal-overlay hidden" id="auth-modal">
+  <div class="modal-box">
+    <div class="modal-logo">
+      <!-- Logo Bonduelle inline SVG simplifié (vert) -->
+      <svg width="120" height="40" viewBox="0 0 120 40" xmlns="http://www.w3.org/2000/svg">
+        <rect width="120" height="40" rx="6" fill="#2D5A3D"/>
+        <text x="60" y="27" text-anchor="middle" fill="#fff" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="1">BONDUELLE</text>
+      </svg>
+    </div>
+    <div class="modal-title" id="auth-title">Connexion</div>
+    <div class="modal-sub" id="auth-sub">Connectez-vous pour accéder à votre suivi</div>
+
+    <!-- Champ nom affiché seulement en mode inscription -->
+    <div id="auth-name-wrap" style="display:none">
+      <input class="auth-input" id="auth-name" type="text" placeholder="Prénom Nom" maxlength="40" autocomplete="name">
+    </div>
+    <input class="auth-input" id="auth-email" type="email" placeholder="Email" autocomplete="email">
+    <input class="auth-input" id="auth-pw"    type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <div class="auth-error" id="auth-error"></div>
+
+    <button class="auth-btn" id="auth-submit-btn">Se connecter</button>
+    <div class="auth-sep" id="auth-sep-or">ou</div>
+    <button class="auth-btn secondary" id="auth-toggle-btn">Créer un compte</button>
+  </div>
+</div>
+
+<!-- ── APP ─────────────────────────────────────────────────────────────── -->
+<div class="app" id="app-root" style="display:none">
+  <header>
+    <div class="header-logo">
+      <svg width="100" height="48" viewBox="0 0 100 48" xmlns="http://www.w3.org/2000/svg">
+        <rect width="100" height="48" rx="8" fill="#2D5A3D"/>
+        <text x="50" y="31" text-anchor="middle" fill="#fff" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="1">BONDUELLE</text>
+      </svg>
+    </div>
+    <div class="header-info">
+      <div>
+        <h1>Suivi des heures</h1>
+        <div class="subtitle" id="today-label"></div>
+      </div>
+      <div class="profile-badge" id="profile-badge" title="Se déconnecter">
+        <div class="profile-badge-avatar" id="badge-avatar"></div>
+        <div class="profile-badge-name"   id="badge-name"></div>
+        <div class="profile-badge-chevron">&#9660;</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Ce mois</div>
+      <div class="stat-value blue" id="stat-month">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Moyenne / jour</div>
+      <div class="stat-value green" id="stat-avg">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Jours saisis</div>
+      <div class="stat-value" id="stat-days">—</div>
+    </div>
+    <div class="stat-card obj">
+      <div class="stat-label">Reste à faire</div>
+      <div class="stat-value" id="stat-remain">—</div>
+      <div class="obj-input-wrap">
+        <input class="obj-input" id="obj-input" type="number" min="0" max="999" placeholder="0">
+        <span class="obj-unit">h objectif</span>
+      </div>
+      <div class="obj-bar-wrap"><div class="obj-bar" id="obj-bar"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Ajouter une journée</div>
+    <div class="shift-label">Poste rapide</div>
+    <div class="shift-row">
+      <button type="button" class="shift-btn matin" id="btn-matin">
+        <span class="shift-emoji">🌅</span><span class="shift-name">Matin</span><span class="shift-hours" id="lbl-matin"></span>
+      </button>
+      <button type="button" class="shift-btn apm" id="btn-apm">
+        <span class="shift-emoji">☀️</span><span class="shift-name">Après-midi</span><span class="shift-hours" id="lbl-apm"></span>
+      </button>
+      <button type="button" class="shift-btn nuit" id="btn-nuit">
+        <span class="shift-emoji">🌙</span><span class="shift-name">Nuit</span><span class="shift-hours" id="lbl-nuit"></span>
+      </button>
+    </div>
+    <div class="shift-row">
+      <button type="button" class="shift-btn journee" id="btn-journee">
+        <span class="shift-emoji">💼</span><span class="shift-name">Journée</span><span class="shift-hours" id="lbl-journee"></span>
+      </button>
+      <button type="button" class="shift-btn astreinte" id="btn-astreinte">
+        <span class="shift-emoji">📞</span><span class="shift-name">Astreinte</span><span class="shift-hours" id="lbl-astreinte"></span>
+      </button>
+    </div>
+    <div class="form-grid">
+      <div>
+        <label>Date <button type="button" class="today-btn" id="btn-today">Aujourd'hui</button></label>
+        <input id="inp-date" type="date">
+      </div>
+      <div><label>Arrivée</label><input id="inp-start" type="time"></div>
+      <div><label>Départ</label><input id="inp-end" type="time"></div>
+      <div><label>Pause (min)</label><input id="inp-break" type="number" value="0" min="0" max="480"></div>
+    </div>
+    <button type="button" class="add-btn" id="btn-add">+ Enregistrer la journée</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Récapitulatif</div>
+    <div class="month-bar" id="month-bar"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Arrivée</th><th>Départ</th><th>Pause</th><th>Heures</th><th></th></tr></thead>
+        <tbody id="tbl-rows"></tbody>
+      </table>
+      <div id="empty-state" class="empty" style="display:none">
+        <div class="empty-icon">📋</div>
+        <p>Aucune entrée pour ce mois.<br>Ajoutez votre première journée ci-dessus.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn-outline" id="btn-export">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exporter CSV
+      </button>
+      <button type="button" class="btn-outline" id="btn-logout" style="flex:0;white-space:nowrap;color:var(--danger);border-color:var(--danger)">
+        🔓 Déconnexion
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="welcome-toast"><span class="toast-emoji" id="welcome-emoji"></span><span id="welcome-msg"></span></div>
+<div id="toast"></div>
+
+<footer id="app-footer" style="display:none;text-align:center;padding:24px 0 16px;font-size:.75rem;color:var(--muted);font-family:'Inter',Arial,sans-serif;">
+  made with 🌽 by <strong style="color:var(--primary)">Romain Pausé</strong>
+</footer>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     IMPORTANT : remplacez les valeurs ci-dessous par celles de votre
+     projet Firebase (Console → Paramètres du projet → Vos applications)
+     ══════════════════════════════════════════════════════════════════════ -->
+<script type="module">
+import { initializeApp }          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+         signOut, onAuthStateChanged, updateProfile }
+                                   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, collection, getDoc, getDocs, setDoc,
+         deleteDoc, query, orderBy }
+                                   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ── 🔧 VOTRE CONFIGURATION FIREBASE ───────────────────────────────────────
+const firebaseConfig = {
+  apiKey:            "VOTRE_API_KEY",
+  authDomain:        "VOTRE_PROJECT.firebaseapp.com",
+  projectId:         "VOTRE_PROJECT_ID",
+  storageBucket:     "VOTRE_PROJECT.appspot.com",
+  messagingSenderId: "VOTRE_MESSAGING_SENDER_ID",
+  appId:             "VOTRE_APP_ID",
+};
+// ──────────────────────────────────────────────────────────────────────────
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+// ── Constantes ─────────────────────────────────────────────────────────────
+const DAYS   = ["Dim.","Lun.","Mar.","Mer.","Jeu.","Ven.","Sam."];
+const MONTHS = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+const SHIFTS = {
+  matin:     { start:"06:00", end:"14:00", brk:0  },
+  apm:       { start:"14:00", end:"22:00", brk:0  },
+  nuit:      { start:"22:00", end:"06:00", brk:0  },
+  journee:   { start:"08:00", end:"17:00", brk:15 },
+  astreinte: { start:"09:00", end:"18:00", brk:15 },
+};
+const ALL_SHIFTS = ["matin","apm","nuit","journee","astreinte"];
+
+let currentUser  = null;
+let activeMonth  = "";
+let cachedData   = [];     // cache local pour éviter trop de lectures Firestore
+
+// ── Refs Firestore ─────────────────────────────────────────────────────────
+const entriesRef  = () => collection(db, "users", currentUser.uid, "entries");
+const metaRef     = ()  => doc(db, "users", currentUser.uid, "meta", "objective");
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const loading = show => $("loading-overlay").classList.toggle("hidden", !show);
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" +
+    String(d.getMonth()+1).padStart(2,"0") + "-" +
+    String(d.getDate()).padStart(2,"0");
+}
+
+function calcHours(s, e, brk) {
+  let d1 = new Date("2000-01-01T" + s);
+  let d2 = new Date("2000-01-01T" + e);
+  if (d2 <= d1) d2 = new Date("2000-01-02T" + e);
+  return ((d2 - d1) / 3600000) - (brk / 60);
+}
+
+function shiftLabel(k) {
+  const h = calcHours(SHIFTS[k].start, SHIFTS[k].end, SHIFTS[k].brk);
+  return h.toFixed(1) + " h  " + SHIFTS[k].start + "–" + SHIFTS[k].end;
+}
+
+function showToast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+function showWelcomeToast(msg, isError=false) {
+  const t = $("welcome-toast");
+  t.classList.remove("show","error");
+  $("welcome-emoji").textContent = isError ? "🌽" : "👋";
+  $("welcome-msg").textContent   = msg;
+  if (isError) t.classList.add("error");
+  void t.offsetWidth;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), isError ? 3000 : 2500);
+}
+
+function initials(name) {
+  const p = name.trim().split(" ");
+  return p.length >= 2
+    ? (p[0][0] + p[p.length-1][0]).toUpperCase()
+    : name.slice(0,2).toUpperCase();
+}
+
+// ── Cookie de session httpOnly via Cloud Function ──────────────────────────
+async function createSessionCookie(idToken) {
+  const res = await fetch("/sessionLogin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",             // ← envoie/reçoit le cookie httpOnly
+    body: JSON.stringify({ idToken }),
+  });
+  if (!res.ok) throw new Error("sessionLogin failed");
+}
+
+async function revokeSessionCookie() {
+  await fetch("/sessionLogout", {
+    method: "POST",
+    credentials: "include",
+  }).catch(() => {});
+}
+
+// ── Auth UI ────────────────────────────────────────────────────────────────
+let authMode = "login"; // "login" | "register"
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isReg = mode === "register";
+  $("auth-title").textContent      = isReg ? "Créer un compte" : "Connexion";
+  $("auth-sub").textContent        = isReg ? "Renseignez vos informations" : "Connectez-vous pour accéder à votre suivi";
+  $("auth-name-wrap").style.display = isReg ? "" : "none";
+  $("auth-submit-btn").textContent = isReg ? "Créer le compte" : "Se connecter";
+  $("auth-toggle-btn").textContent = isReg ? "J'ai déjà un compte" : "Créer un compte";
+  $("auth-error").textContent = "";
+}
+
+$("auth-toggle-btn").addEventListener("click", () =>
+  setAuthMode(authMode === "login" ? "register" : "login")
+);
+
+$("auth-submit-btn").addEventListener("click", handleAuthSubmit);
+[$("auth-email"), $("auth-pw"), $("auth-name")].forEach(el =>
+  el.addEventListener("keydown", e => { if (e.key === "Enter") handleAuthSubmit(); })
+);
+
+async function handleAuthSubmit() {
+  const email = $("auth-email").value.trim();
+  const pw    = $("auth-pw").value;
+  const name  = $("auth-name").value.trim();
+  $("auth-error").textContent = "";
+
+  if (!email || !pw) { $("auth-error").textContent = "Email et mot de passe requis."; return; }
+  if (authMode === "register" && !name) { $("auth-error").textContent = "Prénom / Nom requis."; return; }
+
+  $("auth-submit-btn").disabled = true;
+  $("auth-submit-btn").textContent = "…";
+
+  try {
+    let cred;
+    if (authMode === "register") {
+      cred = await createUserWithEmailAndPassword(auth, email, pw);
+      await updateProfile(cred.user, { displayName: name });
+    } else {
+      cred = await signInWithEmailAndPassword(auth, email, pw);
+    }
+    // Échange l'idToken Firebase contre un cookie httpOnly côté serveur
+    const idToken = await cred.user.getIdToken();
+    await createSessionCookie(idToken);
+    // onAuthStateChanged prend le relais
+  } catch(err) {
+    $("auth-error").textContent = friendlyError(err.code);
+    $("auth-submit-btn").disabled = false;
+    setAuthMode(authMode); // reset button label
+  }
+}
+
+function friendlyError(code) {
+  const map = {
+    "auth/invalid-email":           "Email invalide.",
+    "auth/user-not-found":          "Aucun compte avec cet email.",
+    "auth/wrong-password":          "Mot de passe incorrect.",
+    "auth/email-already-in-use":    "Un compte existe déjà avec cet email.",
+    "auth/weak-password":           "Mot de passe trop faible (6 caractères min).",
+    "auth/invalid-credential":      "Email ou mot de passe incorrect.",
+    "auth/too-many-requests":       "Trop de tentatives. Réessayez plus tard.",
+  };
+  return map[code] || "Erreur : " + code;
+}
+
+// ── Déconnexion ────────────────────────────────────────────────────────────
+async function handleLogout() {
+  loading(true);
+  await revokeSessionCookie();
+  await signOut(auth);
+  // onAuthStateChanged affichera la modale
+}
+
+$("btn-logout").addEventListener("click", handleLogout);
+$("profile-badge").addEventListener("click", handleLogout);
+
+// ── Auth state ─────────────────────────────────────────────────────────────
+onAuthStateChanged(auth, async user => {
+  if (user) {
+    currentUser = user;
+    // Rafraîchit le cookie si l'utilisateur était déjà connecté
+    const idToken = await user.getIdToken();
+    await createSessionCookie(idToken).catch(() => {}); // silencieux si déjà valide
+
+    // Met à jour le badge
+    const displayName = user.displayName || user.email.split("@")[0];
+    $("badge-avatar").textContent = initials(displayName);
+    $("badge-name").textContent   = displayName;
+
+    // Charge les données et affiche l'app
+    await loadAndRender();
+    $("auth-modal").classList.add("hidden");
+    $("app-root").style.display = "";
+    $("app-footer").style.display = "";
+    loading(false);
+
+    const firstName = (user.displayName || "").split(" ")[0] || displayName;
+    showWelcomeToast("Bonjour " + firstName + " !");
+  } else {
+    currentUser = null;
+    cachedData  = [];
+    $("app-root").style.display  = "none";
+    $("app-footer").style.display = "none";
+    $("auth-modal").classList.remove("hidden");
+    setAuthMode("login");
+    loading(false);
+  }
+});
+
+// ── Firestore CRUD ─────────────────────────────────────────────────────────
+async function loadFromFirestore() {
+  const q   = query(entriesRef(), orderBy("date", "desc"));
+  const snap = await getDocs(q);
+  cachedData = snap.docs.map(d => d.data());
+  return cachedData;
+}
+
+async function saveEntry(entry) {
+  // ID = date (une entrée par jour par utilisateur)
+  await setDoc(doc(db, "users", currentUser.uid, "entries", entry.date), entry);
+  // Met à jour le cache local
+  const idx = cachedData.findIndex(x => x.date === entry.date);
+  if (idx >= 0) cachedData[idx] = entry; else cachedData.push(entry);
+}
+
+async function removeEntry(date) {
+  await deleteDoc(doc(db, "users", currentUser.uid, "entries", date));
+  cachedData = cachedData.filter(x => x.date !== date);
+}
+
+async function saveObjective(val) {
+  await setDoc(metaRef(), { objective: val });
+}
+
+async function loadObjective() {
+  try {
+    const snap = await getDoc(metaRef());
+    return snap.exists() ? snap.data().objective : "";
+  } catch { return ""; }
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+async function loadAndRender() {
+  await loadFromFirestore();
+  const obj = await loadObjective();
+  $("obj-input").value = obj || "";
+  const months = getMonths(cachedData);
+  activeMonth = months.length > 0 ? months[0] : todayStr().slice(0,7);
+  renderAll();
+}
+
+function getMonths(data) {
+  const seen = {};
+  data.forEach(x => { seen[x.date.slice(0,7)] = true; });
+  return Object.keys(seen).sort().reverse();
+}
+
+function formatMonth(m) {
+  const [y, mo] = m.split("-");
+  return MONTHS[parseInt(mo)-1] + " " + y;
+}
+
+function renderAll() {
+  const data   = cachedData;
+  const months = getMonths(data);
+  if (months.length > 0 && !months.includes(activeMonth)) activeMonth = months[0];
+
+  // Month chips
+  const bar = $("month-bar"); bar.innerHTML = "";
+  months.forEach(m => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "month-chip" + (m === activeMonth ? " active" : "");
+    chip.textContent = formatMonth(m);
+    chip.addEventListener("click", () => { activeMonth = m; renderAll(); });
+    bar.appendChild(chip);
+  });
+
+  // Rows for active month
+  const rows = data
+    .filter(x => x.date.startsWith(activeMonth))
+    .sort((a,b) => a.date < b.date ? -1 : 1);
+
+  // Stats
+  const total = rows.reduce((s,x) => s + parseFloat(x.hours), 0);
+  const avg   = rows.length ? total / rows.length : 0;
+  $("stat-month").textContent = total.toFixed(1) + " h";
+  $("stat-avg").textContent   = avg.toFixed(1)   + " h";
+  $("stat-days").textContent  = rows.length + " j";
+
+  // Objective
+  const objVal   = parseFloat($("obj-input").value) || 0;
+  const remain   = objVal - total;
+  const remainEl = $("stat-remain");
+  const objBar   = $("obj-bar");
+  if (objVal <= 0) {
+    remainEl.textContent = "—"; remainEl.style.fontSize = "1.5rem";
+    objBar.style.width = "0%"; objBar.style.background = "var(--border)";
+  } else {
+    const pct = Math.min(100, (total / objVal) * 100);
+    if (remain <= 0) {
+      remainEl.textContent = "Objectif atteint!";
+      remainEl.style.fontSize = ".85rem";
+      remainEl.style.color = "var(--accent)";
+    } else {
+      remainEl.textContent = remain.toFixed(1) + " h";
+      remainEl.style.fontSize = "1.5rem";
+      remainEl.style.color = remain < objVal * 0.2 ? "var(--accent)" : "var(--text)";
+    }
+    objBar.style.width = pct + "%";
+    objBar.style.background = pct >= 100 ? "var(--accent)" : pct > 60 ? "var(--primary)" : "#FFD43B";
+  }
+
+  // Table
+  const tbody = $("tbl-rows"); tbody.innerHTML = "";
+  const empty  = $("empty-state");
+  if (rows.length === 0) { empty.style.display = "block"; return; }
+  empty.style.display = "none";
+
+  rows.forEach(x => {
+    const dateObj = new Date(x.date + "T12:00:00");
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td");
+    td1.innerHTML = `<div>${x.date.split("-").reverse().join("/")}</div><div class="day-name">${DAYS[dateObj.getDay()]}</div>`;
+    const td2 = document.createElement("td"); td2.textContent = x.start;
+    const td3 = document.createElement("td"); td3.textContent = x.end;
+    const td4 = document.createElement("td"); td4.textContent = (x.brk||0) + " min";
+    const td5 = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "hours-badge" + (parseFloat(x.hours) > 10 ? " over" : "");
+    badge.textContent = parseFloat(x.hours).toFixed(2) + " h";
+    td5.appendChild(badge);
+    const td6 = document.createElement("td");
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "del-btn"; del.title = "Supprimer"; del.textContent = "✕";
+    del.dataset.date = x.date;
+    del.addEventListener("click", () => handleDelete(x.date));
+    td6.appendChild(del);
+    [td1,td2,td3,td4,td5,td6].forEach(td => tr.appendChild(td));
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Add entry ──────────────────────────────────────────────────────────────
+$("btn-add").addEventListener("click", async () => {
+  const d = $("inp-date").value;
+  const s = $("inp-start").value;
+  const e = $("inp-end").value;
+  const b = Number($("inp-break").value || 0);
+  if (!d || !s || !e) { showToast("Remplissez tous les champs."); return; }
+  const h = calcHours(s, e, b);
+  if (h <= 0) { showToast("Heure de départ invalide."); return; }
+  const entry = { date: d, start: s, end: e, brk: b, hours: h.toFixed(2) };
+  const existed = cachedData.some(x => x.date === d);
+  loading(true);
+  await saveEntry(entry);
+  loading(false);
+  activeMonth = d.slice(0,7);
+  renderAll();
+  showToast(existed ? "Journée mise à jour." : "Journée enregistrée.");
+});
+
+// ── Delete entry ───────────────────────────────────────────────────────────
+async function handleDelete(date) {
+  loading(true);
+  await removeEntry(date);
+  loading(false);
+  renderAll();
+  showToast("Entrée supprimée.");
+}
+
+// ── Objective ──────────────────────────────────────────────────────────────
+let objTimer = null;
+$("obj-input").addEventListener("input", () => {
+  clearTimeout(objTimer);
+  renderAll();
+  objTimer = setTimeout(() => saveObjective($("obj-input").value), 800);
+});
+
+// ── Export CSV ─────────────────────────────────────────────────────────────
+$("btn-export").addEventListener("click", () => {
+  const rows = cachedData
+    .filter(x => x.date.startsWith(activeMonth))
+    .sort((a,b) => a.date < b.date ? -1 : 1);
+  let csv = "Date,Arrivée,Départ,Pause(min),Heures\n";
+  rows.forEach(x => { csv += `${x.date},${x.start},${x.end},${x.brk||0},${x.hours}\n`; });
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "heures_" + (activeMonth || "toutes") + ".csv";
+  a.click();
+});
+
+// ── Shift buttons ──────────────────────────────────────────────────────────
+function applyShift(k) {
+  $("inp-start").value = SHIFTS[k].start;
+  $("inp-end").value   = SHIFTS[k].end;
+  $("inp-break").value = SHIFTS[k].brk;
+  ALL_SHIFTS.forEach(s => $("btn-"+s).classList.toggle("active", s === k));
+}
+function clearShiftActive() { ALL_SHIFTS.forEach(k => $("btn-"+k).classList.remove("active")); }
+ALL_SHIFTS.forEach(k => $("btn-"+k).addEventListener("click", () => applyShift(k)));
+[$("inp-start"), $("inp-end"), $("inp-break")].forEach(el =>
+  el.addEventListener("change", clearShiftActive)
+);
+
+// ── Header date ────────────────────────────────────────────────────────────
+function updateHeader() {
+  const now = new Date();
+  $("today-label").textContent =
+    DAYS[now.getDay()] + " " + now.getDate() + " " + MONTHS[now.getMonth()] + " " + now.getFullYear();
+}
+updateHeader();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) updateHeader(); });
+$("btn-today").addEventListener("click", () => { $("inp-date").value = todayStr(); });
+
+// ── Shift labels ───────────────────────────────────────────────────────────
+ALL_SHIFTS.forEach(k => { $("lbl-"+k).textContent = shiftLabel(k); });
+
+// ── Init defaults ──────────────────────────────────────────────────────────
+$("inp-date").value  = todayStr();
+$("inp-start").value = "09:00";
+$("inp-end").value   = "18:00";
+</script>
+</body>
+</html>
